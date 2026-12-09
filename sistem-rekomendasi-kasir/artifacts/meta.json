@@ -1,0 +1,36 @@
+{
+  "vocab": [
+    "brownies kecil",
+    "pangsit",
+    "cheesecake",
+    "cireng",
+    "dubai",
+    "banana pudding",
+    "kebab",
+    "dimsum",
+    "miehuy",
+    "mie mentai",
+    "garlic",
+    "sebring jaat",
+    "dimsum mentai",
+    "brulee",
+    "brownies sedang",
+    "mochi",
+    "mangga",
+    "mantan",
+    "cheesecuit",
+    "brownies custom",
+    "brownies besar",
+    "sago"
+  ],
+  "k": 3,
+  "arch": {
+    "hidden": 32,
+    "latent": 8,
+    "p_in": 0.2,
+    "p": 0.3
+  },
+  "n_ctx": 0,
+  "features": "basket multi-hot only; period and customer_type excluded",
+  "model": "MLP denoising autoencoder"
+}

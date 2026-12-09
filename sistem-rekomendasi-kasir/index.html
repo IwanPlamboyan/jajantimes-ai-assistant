@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kasir JajanTimes — Rekomendasi Produk</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7fb;
+      --surface: #ffffff;
+      --text: #172033;
+      --muted: #657087;
+      --border: #dfe5ef;
+      --primary: #3157d5;
+      --primary-soft: #edf1ff;
+      --danger: #b42318;
+      --success: #137547;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 16px 48px;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    main { max-width: 920px; margin: 0 auto; }
+    header { margin-bottom: 22px; }
+    .eyebrow { color: var(--primary); font-size: .78rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+    h1 { margin: 5px 0 6px; font-size: clamp(1.7rem, 4vw, 2.35rem); line-height: 1.15; }
+    .subtitle { color: var(--muted); margin: 0; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); gap: 18px; align-items: start; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 4px 16px rgb(20 35 70 / 4%); }
+    .card + .card { margin-top: 18px; }
+    h2 { font-size: 1.08rem; margin: 0 0 5px; }
+    .hint { margin: 0 0 15px; color: var(--muted); font-size: .9rem; }
+    .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 9px; }
+    button { font: inherit; cursor: pointer; }
+    .product-button {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      min-height: 46px; padding: 10px 12px; text-align: left;
+      background: #fff; border: 1px solid var(--border); border-radius: 10px; color: var(--text);
+      overflow-wrap: anywhere; transition: border-color .15s, background .15s;
+    }
+    .product-button:hover:not(:disabled) { border-color: var(--primary); background: var(--primary-soft); }
+    .product-button:disabled { opacity: .5; cursor: not-allowed; }
+    .plus { color: var(--primary); font-weight: 800; font-size: 1.1rem; flex-shrink: 0; }
+    .cart-list, .recommendation-list { padding-left: 22px; margin: 12px 0 0; }
+    .cart-list li, .recommendation-list li { padding: 5px 0; overflow-wrap: anywhere; }
+    .cart-item { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .remove-button { border: 0; background: transparent; color: var(--danger); padding: 4px 7px; border-radius: 6px; }
+    .remove-button:hover { background: #fff0ee; }
+    .cart-empty { color: var(--muted); font-style: italic; margin: 12px 0 0; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .primary-button, .secondary-button {
+      border-radius: 9px; padding: 10px 14px; font-weight: 700; border: 1px solid transparent;
+    }
+    .primary-button { background: var(--primary); color: white; }
+    .primary-button:hover:not(:disabled) { filter: brightness(.94); }
+    .secondary-button { background: white; border-color: var(--border); color: var(--text); }
+    button:disabled { opacity: .6; cursor: wait; }
+    .status { margin-top: 13px; font-size: .9rem; color: var(--muted); }
+    .status.error { color: var(--danger); }
+    .status.success { color: var(--success); }
+    .recommendation { background: var(--primary-soft); border: 1px solid #d8e0ff; border-radius: 12px; padding: 12px 14px; margin-top: 14px; }
+    .recommendation strong { display: block; }
+    .score { color: var(--muted); font-size: .84rem; }
+    .offer { margin: 15px 0 0; padding: 12px 14px; border-left: 3px solid var(--primary); background: #f8f9ff; border-radius: 0 8px 8px 0; }
+    .offer-label { font-size: .78rem; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+    .offer-text { margin: 5px 0 0; }
+    .tag { display: inline-block; font-size: .75rem; padding: 3px 8px; border-radius: 999px; background: #eef1f6; color: #475166; margin-top: 8px; }
+    .empty-recommendations { color: var(--muted); margin: 12px 0 0; }
+    .footer-note { color: var(--muted); font-size: .82rem; margin: 16px 2px 0; }
+    .loading { color: var(--muted); padding: 10px 0; }
+    @media (max-width: 700px) {
+      body { padding: 20px 12px 32px; }
+      .layout { grid-template-columns: 1fr; }
+      .card { padding: 16px; }
+      .menu-grid { grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="eyebrow">JajanTimes · Demo Kasir</div>
+      <h1>Rekomendasi Produk</h1>
+      <p class="subtitle">Pilih produk yang sudah masuk keranjang untuk melihat saran produk tambahan.</p>
+    </header>
+
+    <div class="layout">
+      <section>
+        <div class="card">
+          <h2>Daftar Menu</h2>
+          <p class="hint">Klik produk untuk menambahkannya ke keranjang. Daftar diambil dari model.</p>
+          <div id="menu" class="menu-grid" aria-live="polite">
+            <p class="loading">Memuat menu…</p>
+          </div>
+          <p id="menuStatus" class="status" role="status"></p>
+        </div>
+
+        <div class="card">
+          <h2>Keranjang</h2>
+          <p class="hint">Produk yang sudah dipilih sebagai konteks rekomendasi.</p>
+          <div id="cartArea">
+            <p class="cart-empty">Keranjang masih kosong.</p>
+          </div>
+          <div class="actions">
+            <button id="recommendButton" class="primary-button" type="button" disabled>Lihat rekomendasi</button>
+            <button id="resetButton" class="secondary-button" type="button">Kosongkan keranjang</button>
+          </div>
+          <p id="actionStatus" class="status" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <aside class="card">
+        <h2>Rekomendasi Tambahan</h2>
+        <p class="hint">Saran dibuat berdasarkan produk di keranjang, bukan periode atau identitas pelanggan.</p>
+        <div id="recommendationArea">
+          <p class="empty-recommendations">Tambahkan produk ke keranjang, lalu pilih “Lihat rekomendasi”.</p>
+        </div>
+      </aside>
+    </div>
+
+    <p class="footer-note">Demo ini menampilkan skor relatif model. Skor bukan persentase peluang pembelian.</p>
+  </main>
+
+  <script>
+    "use strict";
+
+    let cart = [];
+    let products = [];
+
+    const menuElement = document.getElementById("menu");
+    const menuStatus = document.getElementById("menuStatus");
+    const cartArea = document.getElementById("cartArea");
+    const recommendButton = document.getElementById("recommendButton");
+    const resetButton = document.getElementById("resetButton");
+    const actionStatus = document.getElementById("actionStatus");
+    const recommendationArea = document.getElementById("recommendationArea");
+
+    function setStatus(element, message, type = "") {
+      element.textContent = message;
+      element.className = "status" + (type ? " " + type : "");
+    }
+
+    async function readResponse(response) {
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const detail = typeof data.detail === "string" ? data.detail : "Permintaan gagal. Periksa apakah API berjalan.";
+        throw new Error(detail);
+      }
+      return data;
+    }
+
+    async function loadMenu() {
+      menuElement.replaceChildren();
+      const loading = document.createElement("p");
+      loading.className = "loading";
+      loading.textContent = "Memuat menu…";
+      menuElement.appendChild(loading);
+      setStatus(menuStatus, "");
+
+      try {
+        const response = await fetch("/products");
+        const data = await readResponse(response);
+        products = Array.isArray(data.products) ? data.products : [];
+
+        menuElement.replaceChildren();
+        if (products.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "loading";
+          empty.textContent = "Daftar produk belum tersedia.";
+          menuElement.appendChild(empty);
+        } else {
+          products.forEach((item) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "product-button";
+            button.disabled = cart.includes(item);
+            const name = document.createElement("span");
+            name.textContent = item;
+            const plus = document.createElement("span");
+            plus.className = "plus";
+            plus.textContent = cart.includes(item) ? "✓" : "+";
+            button.append(name, plus);
+            button.addEventListener("click", () => addToCart(item));
+            menuElement.appendChild(button);
+          });
+        }
+        setStatus(menuStatus, `${products.length} produk dimuat.`, "success");
+        renderCart();
+      } catch (error) {
+        menuElement.replaceChildren();
+        const message = document.createElement("p");
+        message.className = "loading";
+        message.textContent = "Menu gagal dimuat.";
+        menuElement.appendChild(message);
+        setStatus(menuStatus, error.message, "error");
+      }
+    }
+
+    function renderCart() {
+      cartArea.replaceChildren();
+      if (cart.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "cart-empty";
+        empty.textContent = "Keranjang masih kosong.";
+        cartArea.appendChild(empty);
+      } else {
+        const list = document.createElement("ul");
+        list.className = "cart-list";
+        cart.forEach((item) => {
+          const li = document.createElement("li");
+          const row = document.createElement("div");
+          row.className = "cart-item";
+          const name = document.createElement("span");
+          name.textContent = item;
+          const remove = document.createElement("button");
+          remove.type = "button";
+          remove.className = "remove-button";
+          remove.textContent = "Hapus";
+          remove.setAttribute("aria-label", `Hapus ${item} dari keranjang`);
+          remove.addEventListener("click", () => removeFromCart(item));
+          row.append(name, remove);
+          li.appendChild(row);
+          list.appendChild(li);
+        });
+        cartArea.appendChild(list);
+      }
+      recommendButton.disabled = cart.length === 0;
+      renderMenuButtons();
+    }
+
+    function renderMenuButtons() {
+      menuElement.querySelectorAll("button.product-button").forEach((button, index) => {
+        const item = products[index];
+        if (item === undefined) return;
+        const selected = cart.includes(item);
+        button.disabled = selected;
+        const plus = button.querySelector(".plus");
+        if (plus) plus.textContent = selected ? "✓" : "+";
+      });
+    }
+
+    function addToCart(item) {
+      if (!cart.includes(item)) cart.push(item);
+      renderCart();
+      setStatus(actionStatus, `${item} ditambahkan ke keranjang.`, "success");
+      clearRecommendations();
+    }
+
+    function removeFromCart(item) {
+      cart = cart.filter((name) => name !== item);
+      renderCart();
+      setStatus(actionStatus, `${item} dihapus dari keranjang.`);
+      clearRecommendations();
+    }
+
+    function clearRecommendations() {
+      recommendationArea.replaceChildren();
+      const empty = document.createElement("p");
+      empty.className = "empty-recommendations";
+      empty.textContent = cart.length
+        ? "Keranjang berubah. Pilih “Lihat rekomendasi” untuk memperbarui saran."
+        : "Tambahkan produk ke keranjang, lalu pilih “Lihat rekomendasi”.";
+      recommendationArea.appendChild(empty);
+    }
+
+    function clearCart() {
+      cart = [];
+      renderCart();
+      clearRecommendations();
+      setStatus(actionStatus, "Keranjang sudah dikosongkan.");
+    }
+
+    async function getRecommendations() {
+      if (cart.length === 0) {
+        setStatus(actionStatus, "Tambahkan minimal satu produk terlebih dahulu.", "error");
+        return;
+      }
+
+      recommendButton.disabled = true;
+      recommendButton.textContent = "Memproses…";
+      setStatus(actionStatus, "Meminta rekomendasi dari model…");
+
+      try {
+        const response = await fetch("/recommend", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cart: [...cart], use_genai: false })
+        });
+        const data = await readResponse(response);
+        renderRecommendations(data);
+        setStatus(actionStatus, "Rekomendasi berhasil diperbarui.", "success");
+      } catch (error) {
+        setStatus(actionStatus, error.message, "error");
+      } finally {
+        recommendButton.disabled = cart.length === 0;
+        recommendButton.textContent = "Lihat rekomendasi";
+      }
+    }
+
+    function renderRecommendations(data) {
+      recommendationArea.replaceChildren();
+      const recommendations = Array.isArray(data.recommendations) ? data.recommendations : [];
+
+      if (recommendations.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "empty-recommendations";
+        empty.textContent = "Model belum menghasilkan rekomendasi untuk keranjang ini.";
+        recommendationArea.appendChild(empty);
+      } else {
+        const list = document.createElement("ol");
+        list.className = "recommendation-list";
+        recommendations.forEach((item) => {
+          const li = document.createElement("li");
+          const card = document.createElement("div");
+          card.className = "recommendation";
+          const product = document.createElement("strong");
+          product.textContent = item.product;
+          const score = document.createElement("span");
+          score.className = "score";
+          score.textContent = `Skor: ${Number(item.score).toFixed(4)}`;
+          card.append(product, score);
+          li.appendChild(card);
+          list.appendChild(li);
+        });
+        recommendationArea.appendChild(list);
+      }
+
+      if (data.offer) {
+        const offer = document.createElement("div");
+        offer.className = "offer";
+        const label = document.createElement("div");
+        label.className = "offer-label";
+        label.textContent = "Kalimat tawaran untuk kasir";
+        const text = document.createElement("p");
+        text.className = "offer-text";
+        text.textContent = `“${data.offer}”`;
+        offer.append(label, text);
+        recommendationArea.appendChild(offer);
+      }
+
+      if (data.offer_source) {
+        const source = document.createElement("span");
+        source.className = "tag";
+        source.textContent = `Sumber kalimat: ${data.offer_source}`;
+        recommendationArea.appendChild(source);
+      }
+
+      if (Array.isArray(data.ignored_items) && data.ignored_items.length > 0) {
+        const warning = document.createElement("p");
+        warning.className = "status error";
+        warning.textContent = `Produk tidak dikenali model: ${data.ignored_items.join(", ")}`;
+        recommendationArea.appendChild(warning);
+      }
+    }
+
+    recommendButton.addEventListener("click", getRecommendations);
+    resetButton.addEventListener("click", clearCart);
+    loadMenu();
+  </script>
+</body>
+</html>

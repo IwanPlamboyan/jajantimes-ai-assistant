@@ -1,0 +1,42 @@
+# --- Folder Spesifik Proyek ---
+sistem-rekomendasi-kasir/.venv/
+sistem-rekomendasi-kasir/venv/
+sistem-rekomendasi-kasir/env/
+sistem-rekomendasi-kasir/ENV/
+sistem-rekomendasi-kasir/.pytest_cache/
+sistem-rekomendasi-kasir/__pycache__/
+sistem-rekomendasi-kasir/.DS_Store
+sistem-rekomendasi-kasir/Thumbs.db
+sistem-rekomendasi-kasir/.vscode/
+sistem-rekomendasi-kasir/.idea/
+sistem-rekomendasi-kasir/*.py[cod]
+sistem-rekomendasi-kasir/*$py.class
+sistem-rekomendasi-kasir/.pytest_cache/
+sistem-rekomendasi-kasir/.mypy_cache/
+sistem-rekomendasi-kasir/.ruff_cache/
+
+# --- Virtual Environment (Umum) ---
+.venv/
+venv/
+env/
+ENV/
+
+# --- Cache & Bytecode Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# --- File Rahasia & Konfigurasi Lokal ---
+.env
+.env.local
+*.pem
+*.key
+
+# --- File Sistem Operasi & Editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
