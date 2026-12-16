@@ -1,0 +1,28 @@
+[project]
+name = "jajantimes-chatbot"
+version = "0.1.0"
+description = "FastAPI RAG customer-service chatbot for JajanTimes using Pinecone and Google Gemini"
+readme = "README.md"
+authors = [
+    { name = "Iwan Plamboyan", email = "iwanplam03@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.168.1",
+    "langchain>=1.7.0",
+    "langchain-google-genai>=4.6.0",
+    "langchain-pinecone>=0.3.0",
+    "pandas>=3.1.2",
+    "pydantic-settings>=2.16.4",
+    "python-dotenv>=1.2.4",
+    "tqdm>=4.70.2",
+    "uvicorn>=0.57.0",
+]
+
+[project.scripts]
+jajantimes-chatbot = "jajantimes_chatbot:main"
+sync-pinecone = "jajantimes_chatbot.embedding.sync_pinecone:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"

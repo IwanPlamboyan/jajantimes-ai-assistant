@@ -1,4 +1,4 @@
-# --- Folder Spesifik Proyek ---
+# --- project sistem rekomendasi ---
 sistem-rekomendasi-kasir/.venv/
 sistem-rekomendasi-kasir/venv/
 sistem-rekomendasi-kasir/env/
@@ -23,6 +23,7 @@ ENV/
 
 # --- Cache & Bytecode Python ---
 __pycache__/
+*__pycache__/
 *.py[cod]
 *$py.class
 .pytest_cache/
