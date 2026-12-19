@@ -7,7 +7,7 @@ Dibuat untuk capstone project dengan dataset pertanyaan dari tim Data Science.
 
 | File | Keterangan |
 |---|---|
-| `intent_classifier.ipynb` | Notebook lengkap: EDA, pemetaan intent, data tambahan, keseimbangan kelas, tuning, evaluasi, routing |
+| `jajantimes_intent_classifier.ipynb` | Notebook lengkap: EDA, pemetaan intent, data tambahan, keseimbangan kelas, tuning, evaluasi, routing |
 | `Dataset_AI_Question.txt` | Dataset asli dari tim Data Science (1.000 baris, pemisah `;`) |
 | `dataset_intent_augmented.csv` | Dataset gabungan yang dipakai training (kolom `text`, `label`, `source`, `original_intent`) |
 | `intent_model.joblib` | Model akhir (pipeline TF-IDF + Logistic Regression) |
@@ -66,14 +66,27 @@ metrik utamanya adalah macro-F1 dan rata-rata recall lima kelas terkecil (`ask_m
 - Tanpa penanganan, model mengenali kelas kecil dengan buruk: recall `ask_min_order` hanya 36% dan `ask_contact` 48%, padahal akurasi terlihat bagus (88.8%).
 - `class_weight="balanced"` menaikkan recall kelas kecil dari 0.568 menjadi 0.682 dan macro-F1 dari 0.750 menjadi 0.776, tanpa menambah data.
 - Random oversampling (duplikasi) tidak lebih baik dari `class_weight` (macro-F1 0.773), karena duplikat tidak menambah variasi.
-- Oversampling dengan augmentasi teks (varian slang, typo, kata pengisi dibuang) memberi hasil terbaik pada recall kelas kecil dan macro-F1: 0.794, recall kelas kecil 0.706.
-- Menggabungkan augmentasi dan `class_weight` tidak menambah keuntungan berarti (macro-F1 0.789, recall 0.713).
+- Oversampling dengan augmentasi teks (varian slang, typo, kata pengisi dibuang) memberi macro-F1 terbaik (0.7937) dan menaikkan recall kelas kecil menjadi 0.7061.
+- Menggabungkan augmentasi dan `class_weight` tidak menaikkan macro-F1 dibanding augmentasi saja (0.7889 vs 0.7937), namun memberi **macro-recall 5 kelas kecil tertinggi** (0.7129) dan recall `ask_contact` tertinggi (0.690).
 - Akurasi nyaris tidak berubah antar skenario (0.883 sampai 0.892), sehingga akurasi tidak cocok sebagai ukuran di sini.
 - Simpangan baku macro-F1 antar fold sekitar 0,03 sampai 0,05, jadi selisih antar skenario 2 sampai 5 masih dalam rentang noise. Yang konsisten adalah perbaikan dari "tanpa penanganan" ke semua skenario yang menanganinya, terutama pada recall kelas kecil.
 
-**Keputusan:** model akhir memakai `class_weight="balanced"` dan augmentasi teks untuk kelas yang jumlah datanya di bawah 100 (dilakukan hanya pada data latih).
+**Keputusan:** model akhir tetap memakai `class_weight="balanced"` dan augmentasi teks untuk kelas yang jumlah datanya di bawah 100 (dilakukan hanya pada data latih) agar recall kelas minoritas tetap menjadi prioritas utama.
 
-## 4. Peningkatan kinerja model
+## 4. Perbandingan model dan peningkatan kinerja
+
+### Perbandingan algoritma (5-fold stratified CV)
+
+Sebelum memilih konfigurasi akhir, dua algoritma linear untuk klasifikasi teks dibandingkan menggunakan fitur dan metrik yang sama (TF-IDF kata (1,2) + karakter (2,5), `class_weight="balanced"`):
+
+| model | macro-F1 (5-fold CV) | akurasi (5-fold CV) | dukungan `predict_proba()` |
+|---|---|---|---|
+| `LogisticRegression(C=20)` | 0.9368 | 0.9463 | Ya (langsung) |
+| `LinearSVC(C=1)` | 0.9435 | 0.9517 | Tidak (perlu kalibrasi tambahan) |
+
+**Alasan memilih Logistic Regression:** meskipun `LinearSVC(C=1)` sedikit lebih unggul pada 5-fold CV awal (selisih macro-F1 +0.0067), alur routing chatbot membutuhkan probabilitas keyakinan via `predict_proba()` untuk ambang `CONF_THRESHOLD = 0.40` (pesan ragu diteruskan ke pemilik). `LogisticRegression` menyediakannya secara langsung, dan pada hasil `GridSearchCV` di bawah, empat kombinasi teratas juga didominasi `LogisticRegression` (terbaik `0.9456` vs `LinearSVC(C=3)` `0.9423`).
+
+### Peningkatan kinerja bertahap
 
 Teknik yang diterapkan: (a) fitur char n-gram untuk tahan typo dan singkatan, (b) `class_weight` dan pemilihan C, (c) augmentasi data minoritas, (d) penyetelan hyperparameter dengan GridSearchCV.
 Data dibagi 80/20 (stratified). Penyetelan hanya memakai 80% data latih (5-fold, skor macro-F1), jadi data uji 20% dan 31 kalimat tulis tangan tidak ikut memengaruhi pemilihan parameter.
@@ -84,33 +97,64 @@ Ruang pencarian: Logistic Regression (C: 1, 5, 20, 50) dan LinearSVC (C: 0,3, 1,
 | 1. Baseline: TF-IDF kata + LogReg default | 0.6734 | 0.8199 | 0.6774 | 0.7277 |
 | 2. + char n-gram | 0.8595 | 0.8966 | 0.8065 | 0.8973 |
 | 3. + class_weight & C=20 (konfigurasi awal) | 0.9272 | 0.9387 | 0.9677 | 0.9476 |
-| 4. + augmentasi kelas minoritas | 0.9296 | 0.9425 | 0.9677 | 0.9481 |
+| 4. + augmentasi kelas minoritas | 0.9296 | 0.9425 | 0.9677 | 0.9482 |
 | 5. + penyetelan hyperparameter | 0.9256 | 0.9349 | 0.9677 | 0.9486 |
-| 6. Penyetelan + augmentasi | 0.9232 | 0.931 | 0.9677 | 0.947 |
+| 6. Penyetelan + augmentasi | 0.9232 | 0.931 | 0.9677 | 0.9479 |
 
 Catatan: kolom "macro-F1 CV 5x3" untuk langkah 5 dan 6 sedikit optimis karena parameternya dipilih dari data yang sama. Kolom uji 20% dan tulis tangan tidak terkena masalah itu.
 
 **Pengaruh tiap teknik:**
 - **Char n-gram:** kontribusi terbesar. Macro-F1 uji naik dari 0.673 ke 0.860 (+0.186), dan akurasi tulis tangan dari 67.7% ke 80.7%. Slang dan typo ("brwnis", "pesen", "brp") tidak terbaca oleh n-gram kata saja.
 - **`class_weight` dan C=20:** macro-F1 uji naik ke 0.927 (+0.068) dan akurasi tulis tangan ke 96.8%. Nilai C bawaan (1,0) terlalu kuat meregularisasi fitur TF-IDF yang jarang.
-- **Augmentasi:** macro-F1 uji 0.9296 (selisih +0.0024) dan CV 0.9481 (selisih +0.0005). Efeknya kecil dan dalam rentang noise pada data 6 kelas ini, namun pada eksperimen dataset asli (bagian 3) manfaatnya terlihat jelas pada recall kelas kecil.
+- **Augmentasi:** macro-F1 uji 0.9296 (selisih +0.0024) dan CV 0.9482 (selisih +0.0006). Efeknya kecil dan dalam rentang noise pada data 6 kelas ini, namun pada eksperimen dataset asli (bagian 3) manfaatnya terlihat jelas pada recall kelas kecil.
 - **Penyetelan hyperparameter:** kombinasi terbaik adalah Logistic Regression dengan C=50, n-gram kata (1,1), dan n-gram karakter (2,4), dengan macro-F1 CV pada data latih 0,9456. Pada data uji hasilnya 0.9256 (selisih -0.0016 dari konfigurasi awal), jadi **tidak ada peningkatan berarti**. Konfigurasi awal sudah dekat optimum, dan lima kombinasi teratas hanya berbeda sekitar 0,003 dalam skor CV.
 - **Penyetelan + augmentasi:** 0.9232, juga tidak lebih baik.
 
 Konfigurasi akhir dipilih dari macro-F1 pada data uji, yaitu langkah 4 (TF-IDF kata (1,2) + karakter (2,5), Logistic Regression C=20, `class_weight="balanced"`, plus augmentasi).
 Selisih antar langkah 3 sampai 6 sangat kecil (kurang dari 0,01), jadi memilih salah satunya tidak banyak memengaruhi kualitas.
+Catatan metodologi: idealnya pemilihan konfigurasi akhir hanya memakai skor CV data latih (yang memilih langkah 5 dengan selisih CV sangat kecil terhadap langkah 4: 0.9486 vs 0.9482), bukan data uji 20%.
 
 ## 5. Hasil akhir
 
-- Macro-F1 pada data uji 20%: 0.930, akurasi 94.2%.
-- Akurasi pada 31 kalimat tulis tangan: 96.8% (satu salah: "Order mie huy 2 level 2 dong" terbaca sebagai `ask_product`).
-- Kelas yang paling sulit adalah `ask_unavailable_info`, karena topiknya mirip `ask_product` dan perbedaannya hanya pada ada atau tidaknya informasi di data menu. Pada konfigurasi awal, F1-nya sekitar 0,82.
+- **Model akhir (langkah 4) pada data uji 20% (261 baris):** macro-F1 `0.9296` (0.930), akurasi `0.9425` (94.3%).
+- **Model akhir (langkah 4) pada 31 kalimat tulis tangan:** macro-F1 `0.972`, akurasi `96.8%` (satu salah: "Order mie huy 2 level 2 dong" terbaca sebagai `ask_product`).
+- Kelas yang paling sulit adalah `ask_unavailable_info`, karena topiknya mirip `ask_product` dan perbedaannya hanya pada ada atau tidaknya informasi di data menu (F1 `0.817` pada konfigurasi awal).
+
+### Evaluasi per kelas pada data uji 20% (261 baris — konfigurasi awal, langkah 3)
+
+| intent | precision | recall | f1-score | support |
+|---|---|---|---|---|
+| `ask_contact` | 1.000 | 0.875 | 0.933 | 8 |
+| `ask_product` | 0.940 | 0.981 | 0.960 | 161 |
+| `ask_unavailable_info` | 0.829 | 0.806 | 0.817 | 36 |
+| `complaint` | 1.000 | 1.000 | 1.000 | 20 |
+| `order` | 1.000 | 0.850 | 0.919 | 20 |
+| `other` | 1.000 | 0.875 | 0.933 | 16 |
+| **accuracy** | — | — | **0.939** | **261** |
+| **macro avg** | **0.962** | **0.898** | **0.927** | **261** |
+| **weighted avg** | **0.940** | **0.939** | **0.938** | **261** |
+
+Akurasi khusus data asli di data uji 20% (konfigurasi awal): `0.9447` (94.5%).
+
+### Evaluasi per kelas pada 31 kalimat tulis tangan (model akhir, langkah 4)
+
+| intent | precision | recall | f1-score | support |
+|---|---|---|---|---|
+| `ask_contact` | 1.000 | 1.000 | 1.000 | 3 |
+| `ask_product` | 0.889 | 1.000 | 0.941 | 8 |
+| `ask_unavailable_info` | 1.000 | 1.000 | 1.000 | 5 |
+| `complaint` | 1.000 | 1.000 | 1.000 | 5 |
+| `order` | 1.000 | 0.800 | 0.889 | 5 |
+| `other` | 1.000 | 1.000 | 1.000 | 5 |
+| **accuracy** | — | — | **0.968** | **31** |
+| **macro avg** | **0.981** | **0.967** | **0.972** | **31** |
+| **weighted avg** | **0.971** | **0.968** | **0.967** | **31** |
 
 ## 6. Cara menjalankan
 
 ```bash
 pip install pandas scikit-learn matplotlib joblib jupyter
-jupyter notebook intent_classifier.ipynb   # letakkan Dataset_AI_Question.txt di folder yang sama
+jupyter notebook jajantimes_intent_classifier.ipynb   # letakkan Dataset_AI_Question.txt di folder yang sama
 ```
 
 Memakai model yang sudah disimpan:

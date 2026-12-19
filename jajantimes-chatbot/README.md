@@ -146,3 +146,38 @@ Setiap pertanyaan di luar konteks ditolak dengan sopan menggunakan gaya bahasa J
 - Respons aktual: `Halo Kak! Untuk Brownies Mini harganya Rp3.000 per pcs dengan minimal pembelian 10 pcs ya, Kak.` (**Lulus**)
 
 **Ringkasan total seluruh test suite (`29 unit test` + `2 integration test`):** **31 dari 31 test terdefinisi (`29 lulus` offline; `2 integration test` terverifikasi lulus saat `RUN_INTEGRATION_TESTS=1`)**.
+
+## Sumber Data, Model, API, dan Library
+
+Seluruh dataset, API eksternal, model, dan library yang digunakan dalam project ini bersumber dari:
+
+### 1. Dataset & Data Sumber
+| Item | Deskripsi | Sumber |
+| --- | --- | --- |
+| `data/Dataset_AI_Question.txt` | Dataset FAQ statis berisi 1.000 baris tanya-jawab produk, harga, kontak, dan informasi tidak tersedia untuk RAG (`id;Kategori;intent;Pertanyaan;Jawaban;menu;info_harga;status_info`). | Data internal studi kasus UMKM **JajanTimes** (menu & info usaha resmi seperti WhatsApp `0896-6772-3845` dan Instagram `@jajantimes`) yang disusun sebagai dataset FAQ sintetis tim AI Engineer. |
+| Data latih klasifikasi intent (`order`, `complaint`, `other`, & variasi `ask_contact`) | Data tambahan untuk melatih model klasifikasi intent `models/intent_model.joblib` (digabungkan dengan 1.000 baris `Dataset_AI_Question.txt`). | Data sintetis berbasis template buatan internal tim pada notebook `../jajantimes_intent_classifier/jajantimes_intent_classifier.ipynb`. |
+
+### 2. API & Model Eksternal / Lokal
+| Item | Peran dalam Project | Sumber / Penyedia |
+| --- | --- | --- |
+| `gemini-3.5-flash-lite` | Model LLM generatif untuk menyusun jawaban chatbot dan penolakan di luar konteks. | Google Gemini API — Google AI for Developers (`https://ai.google.dev/`). |
+| `models/gemini-embedding-001` | Model embedding (dimensi `768`) untuk vektorisasi FAQ dan query pelanggan. | Google Gemini API — Google AI for Developers (`https://ai.google.dev/`). |
+| Pinecone Vector Database | Vector store cloud untuk menyimpan dan mencari embedding FAQ (`jajantimes-knowledge-base`, namespace `faq`). | Pinecone (`https://www.pinecone.io/`). |
+| `models/intent_model.joblib` | Pipeline klasifikasi intent lokal (`FeatureUnion` TF-IDF word & char n-gram + `LogisticRegression`). | Dilatih secara internal oleh tim menggunakan `scikit-learn` pada `../jajantimes_intent_classifier/jajantimes_intent_classifier.ipynb`. |
+
+### 3. Library Python
+Daftar lengkap dependency beserta versi terkunci tersedia di `pyproject.toml` dan `requirements.txt` (export dari `uv.lock`). Library utama yang digunakan langsung:
+
+| Library | Kegunaan | Sumber Resmi (PyPI / Docs) |
+| --- | --- | --- |
+| `fastapi` | Framework REST API (`/health`, `/chat`) dan exception handlers. | `https://pypi.org/project/fastapi/` |
+| `uvicorn` | ASGI server untuk menjalankan aplikasi FastAPI. | `https://pypi.org/project/uvicorn/` |
+| `pydantic` & `pydantic-settings` | Validasi payload request/response dan pembacaan konfigurasi `.env`. | `https://pypi.org/project/pydantic/` & `https://pypi.org/project/pydantic-settings/` |
+| `google-genai` | SDK resmi Google GenAI untuk panggilan model generatif dan `HttpOptions` timeout/retry. | `https://pypi.org/project/google-genai/` |
+| `langchain`, `langchain-google-genai`, `langchain-pinecone` | Integrasi pipeline RAG, embedding client, dan vector store Pinecone. | `https://pypi.org/project/langchain/`, `https://pypi.org/project/langchain-google-genai/`, `https://pypi.org/project/langchain-pinecone/` |
+| `pinecone` | Client SDK resmi Pinecone untuk manajemen index dan upsert vektor. | `https://pypi.org/project/pinecone/` |
+| `scikit-learn` & `joblib` | Inferensi model klasifikasi intent TF-IDF + LogisticRegression dan pemuatan file `.joblib`. | `https://pypi.org/project/scikit-learn/` & `https://pypi.org/project/joblib/` |
+| `pandas` | Pembacaan dan validasi file CSV/TSV `Dataset_AI_Question.txt`. | `https://pypi.org/project/pandas/` |
+| `python-dotenv` | Dukungan pemuatan variabel environment dari file `.env`. | `https://pypi.org/project/python-dotenv/` |
+| `httpx` | Deteksi timeout/error HTTP serta backend `TestClient` FastAPI. | `https://pypi.org/project/httpx/` |
+| `tqdm` | Progress bar saat sinkronisasi batch FAQ ke Pinecone. | `https://pypi.org/project/tqdm/` |

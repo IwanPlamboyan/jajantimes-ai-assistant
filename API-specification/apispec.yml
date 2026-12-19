@@ -1,0 +1,246 @@
+openapi: 3.1.0
+info:
+  title: API specification - JajanTimes API
+  version: 1.0.0
+  description: API specification untuk JajanTimes. (sewaktu-waktu bisa berubah).
+paths:
+  /health:
+    get:
+      summary: Health Check
+      description: Health check. Pilih server Chatbot atau Rekomendasi Produk pada dropdown server untuk
+        menguji layanan yang sesuai.
+      operationId: health_check_health_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+      servers:
+      - url: http://127.0.0.1:8000
+        description: localhost
+  /chat:
+    post:
+      summary: Chat
+      description: Handle a customer chat query and return the updated conversation history.
+      operationId: chat_chat_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    servers:
+    - url: http://127.0.0.1:8000
+      description: JajanTimes localhost
+  /:
+    get:
+      summary: Frontend
+      operationId: frontend__get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+    servers:
+    - url: http://127.0.0.1:8000
+      description: JajanTimes Rekomendasi Produk API
+  /products:
+    get:
+      summary: Products
+      operationId: products_products_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+    servers:
+    - url: http://127.0.0.1:8000
+      description: JajanTimes Rekomendasi Produk API
+  /recommend:
+    post:
+      summary: Recommend
+      operationId: recommend_recommend_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecommendRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    servers:
+    - url: http://127.0.0.1:8000
+      description: JajanTimes Rekomendasi Produk API
+components:
+  schemas:
+    ChatRequest:
+      properties:
+        query:
+          type: string
+          title: Query
+        history:
+          items:
+            type: string
+          type: array
+          title: History
+      type: object
+      required:
+      - query
+      title: ChatRequest
+      description: Incoming payload for the chatbot endpoint.
+    ChatResponse:
+      properties:
+        response:
+          type: string
+          title: Response
+        history:
+          items:
+            type: string
+          type: array
+          title: History
+      type: object
+      required:
+      - response
+      - history
+      title: ChatResponse
+      description: Response payload returned by the chatbot endpoint.
+    HTTPValidationError:
+      properties:
+        detail:
+          items:
+            $ref: '#/components/schemas/ValidationError'
+          type: array
+          title: Detail
+      type: object
+      title: HTTPValidationError
+    ValidationError:
+      properties:
+        loc:
+          items:
+            anyOf:
+            - type: string
+            - type: integer
+          type: array
+          title: Location
+        msg:
+          type: string
+          title: Message
+        type:
+          type: string
+          title: Error Type
+        input:
+          title: Input
+        ctx:
+          type: object
+          title: Context
+      type: object
+      required:
+      - loc
+      - msg
+      - type
+      title: ValidationError
+    Rec:
+      properties:
+        rank:
+          type: integer
+          title: Rank
+        product:
+          type: string
+          title: Product
+        score:
+          type: number
+          title: Score
+          description: Skor relatif model, bukan probabilitas terkalibrasi.
+      type: object
+      required:
+      - rank
+      - product
+      - score
+      title: Rec
+    RecommendRequest:
+      properties:
+        cart:
+          items:
+            type: string
+          type: array
+          minItems: 1
+          title: Cart
+          description: Nama produk yang sudah ada di keranjang.
+          examples:
+          - - brownies kecil
+        use_genai:
+          type: boolean
+          title: Use Genai
+          description: False berarti memakai kalimat template tanpa memanggil Gemini.
+          default: true
+      type: object
+      required:
+      - cart
+      title: RecommendRequest
+    RecommendResponse:
+      properties:
+        cart:
+          items:
+            type: string
+          type: array
+          title: Cart
+        recommendations:
+          items:
+            $ref: '#/components/schemas/Rec'
+          type: array
+          title: Recommendations
+        offer:
+          type: string
+          title: Offer
+        offer_source:
+          type: string
+          enum:
+          - gemini
+          - template
+          title: Offer Source
+        ignored_items:
+          items:
+            type: string
+          type: array
+          title: Ignored Items
+          description: Produk di keranjang yang tidak dikenal model.
+        model:
+          type: string
+          title: Model
+          default: MLP denoising autoencoder tanpa konteks (ensemble seed)
+      type: object
+      required:
+      - cart
+      - recommendations
+      - offer
+      - offer_source
+      title: RecommendResponse
