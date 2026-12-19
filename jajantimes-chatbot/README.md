@@ -10,7 +10,10 @@ API chatbot layanan pelanggan berbasis RAG statis untuk UMKM **JajanTimes** (Fud
 2. **Prompt Terstruktur & Few-Shot**
    - `SYSTEM_INSTRUCTION` mendefinisikan `### PERAN`, `### GAYA BAHASA USAHA` (sapaan `Kak`/`Kakak`, format harga `Rp...`, ringkas 1–3 kalimat, tanpa emoji, WhatsApp admin `0896-6772-3845`), `### ATURAN KETAT`, dan `### CONTOH GAYA JAWABAN (FEW-SHOT)` (4 contoh skenario).
    - `USER_PROMPT_TEMPLATE` melalui `build_user_prompt()` menyusun `### RIWAYAT PERCAKAPAN` (maksimal 10 pesan terakhir), `### PERTANYAAN PELANGGAN`, `### KONTEKS KNOWLEDGE BASE JAJANTIMES`, dan `### INSTRUKSI JAWABAN`.
-3. **Validasi Input & Penanganan Kegagalan Layanan AI**
+3. **Klasifikasi Intent & Eskalasi Keluhan**
+   - Sebelum memanggil RAG/LLM, `predict_intent()` di `src/jajantimes_chatbot/services/intent_classifier.py` memuat model TF-IDF + LogisticRegression (`models/intent_model.joblib`) untuk mendeteksi intent pengguna (`ask_product`, `ask_contact`, `ask_unavailable_info`, `complaint`, `order`, `other`).
+   - Jika terdeteksi `complaint`, endpoint `POST /chat` langsung mengembalikan respons empatik dan mengarahkan pelanggan ke WhatsApp resmi admin (`0896-6772-3845`) tanpa memanggil LLM.
+4. **Validasi Input & Penanganan Kegagalan Layanan AI**
    - Validasi input Pydantic (`ChatRequest`) di `src/jajantimes_chatbot/api/schemas.py` menolak query kosong/whitespace, query > 1000 karakter, field hilang, tipe salah, JSON tidak valid, dan `history` > 50 item atau > 2000 karakter per item dengan status `422` (`INVALID_INPUT`).
    - Timeout request (`AI_TIMEOUT_SECONDS = 25`), rate limit/kuota habis, dan gangguan layanan Pinecone/Gemini dipetakan ke pesan berbahasa Indonesia yang jelas melalui `AIServiceError` (`503 AI_SERVICE_UNAVAILABLE`), `AIQuotaExceededError` (`429 QUOTA_EXCEEDED`), dan `AIProviderTimeoutError` (`504 AI_TIMEOUT`).
 
@@ -20,6 +23,8 @@ API chatbot layanan pelanggan berbasis RAG statis untuk UMKM **JajanTimes** (Fud
 jajantimes-chatbot/
 ├── data/
 │   └── Dataset_AI_Question.txt        # Dataset FAQ statis (pemisah ';')
+├── models/
+│   └── intent_model.joblib            # Model klasifikasi intent (TF-IDF + LogisticRegression)
 ├── src/
 │   └── jajantimes_chatbot/
 │       ├── __init__.py                # Re-export entrypoint `main`
@@ -35,11 +40,13 @@ jajantimes-chatbot/
 │       │   └── prompts.py             # Konstanta domain, system instruction, few-shot, & template prompt
 │       ├── services/
 │       │   ├── gemini_chain.py        # Retrieval RAG + generasi jawaban Gemini
+│       │   ├── intent_classifier.py   # Loader & prediksi model klasifikasi intent
 │       │   └── vector_store.py        # Factory lazy-cached Pinecone & embedding model
 │       └── embedding/
 │           └── sync_pinecone.py       # Sinkronisasi dataset lokal ke Pinecone
 ├── tests/
 │   ├── test_error_handling.py         # Uji validasi input & kegagalan layanan AI
+│   ├── test_intent_classifier.py      # Uji preprocessor, prediksi intent, & routing `/chat`
 │   ├── test_out_of_context.py         # Uji penolakan di luar konteks usaha (unit & integrasi)
 │   ├── test_prompt_template.py        # Uji template prompt & few-shot examples
 │   └── test_sync_pinecone.py          # Uji validasi dataset & sinkronisasi Pinecone
@@ -107,9 +114,10 @@ GOOGLE_API_KEY=...
 ## Hasil Pengujian & Evaluasi Pertanyaan di Luar Konteks
 
 ### 1. Ringkasan Unit Test (Offline / Mocked)
-Perintah `uv run python -m unittest discover -s tests -v` menjalankan **25 unit test** dengan hasil **25 lulus (`OK`)** (dan 2 integration test di-skip saat `RUN_INTEGRATION_TESTS` tidak disetel ke `1`):
+Perintah `uv run python -m unittest discover -s tests -v` menjalankan **29 unit test** dengan hasil **29 lulus (`OK`)** (dan 2 integration test di-skip saat `RUN_INTEGRATION_TESTS` tidak disetel ke `1`):
 - `tests/test_prompt_template.py`: 3 test lulus (struktur `SYSTEM_INSTRUCTION`, 4 contoh few-shot, dan `build_user_prompt()`).
 - `tests/test_error_handling.py`: 13 test lulus (7 uji validasi input `422`, 6 uji simulasi timeout `504`, kuota `429`, dan error layanan `503`).
+- `tests/test_intent_classifier.py`: 4 test lulus (`clean()`, `predict_intent()`, routing langsung untuk `complaint`, dan delegasi RAG untuk non-complaint).
 - `tests/test_out_of_context.py` (`TestOutOfContextUnit`): 4 test lulus (filter skor `< 0.68`, fallback `NOT_FOUND_CONTEXT`, query kosong tanpa call API, dan penerusan `SYSTEM_INSTRUCTION`).
 - `tests/test_sync_pinecone.py`: 5 test lulus (normalisasi teks, format dataset, validasi CSV/ID duplikat, retry rate limit vs fail-fast kuota harian, dan hash-based upsert).
 
@@ -137,4 +145,4 @@ Setiap pertanyaan di luar konteks ditolak dengan sopan menggunakan gaya bahasa J
 - Pertanyaan: `Harga brownies mini berapa kak?`
 - Respons aktual: `Halo Kak! Untuk Brownies Mini harganya Rp3.000 per pcs dengan minimal pembelian 10 pcs ya, Kak.` (**Lulus**)
 
-**Ringkasan total seluruh test suite (`25 unit test` + `2 integration test`):** **27 dari 27 test lulus (`OK`)**.
+**Ringkasan total seluruh test suite (`29 unit test` + `2 integration test`):** **31 dari 31 test terdefinisi (`29 lulus` offline; `2 integration test` terverifikasi lulus saat `RUN_INTEGRATION_TESTS=1`)**.

@@ -1,0 +1,6 @@
+skenario,macro-F1,std,akurasi,macro-recall 5 kelas kecil,recall ask_min_order,recall ask_contact,recall ask_size,recall ask_ingredient,recall ask_recommendation
+1. Tanpa penanganan,0.7495,0.0483,0.888,0.568,0.364,0.476,0.667,0.667,0.667
+2. class_weight balanced,0.7764,0.0391,0.8827,0.6817,0.606,0.667,0.717,0.697,0.722
+3. Random oversampling (duplikat),0.7728,0.0474,0.8887,0.6634,0.576,0.571,0.75,0.707,0.713
+4. Oversampling + augmentasi teks,0.7937,0.0349,0.8917,0.7061,0.667,0.667,0.717,0.768,0.713
+5. Augmentasi + class_weight,0.7889,0.0418,0.889,0.7129,0.667,0.69,0.717,0.778,0.713

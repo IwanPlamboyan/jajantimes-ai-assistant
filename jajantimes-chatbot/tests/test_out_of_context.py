@@ -75,18 +75,19 @@ REFUSAL_KEYWORDS = (
 class TestOutOfContextUnit(unittest.TestCase):
     def test_get_relevant_context_filters_below_threshold(self):
         low_doc = SimpleNamespace(
-            metadata={"pertanyaan": "Q low", "jawaban": "A low"}
+            page_content="A low",
+            metadata={"pertanyaan": "Q low"},
         )
         high_doc = SimpleNamespace(
+            page_content="Rp3.000 per pcs.",
             metadata={
                 "kategori": "Bakery",
                 "intent": "ask_price",
                 "pertanyaan": "Harga brownies mini?",
-                "jawaban": "Rp3.000 per pcs.",
                 "menu": "Brownies Mini",
                 "info_harga": "Rp3.000",
                 "status_info": "known_menu_info",
-            }
+            },
         )
         fake_vectorstore = MagicMock()
         fake_vectorstore.similarity_search_with_score.return_value = [

@@ -73,14 +73,17 @@ def _classify_and_raise_ai_error(exc: Exception, stage: str) -> NoReturn:
     raise AIServiceError() from exc
 
 
-def _format_context_entry(index: int, metadata: dict[str, Any]) -> str:
-    """Format a retrieved vector-store metadata entry for prompt grounding."""
+def _format_context_entry(index: int, doc: Any) -> str:
+    """Format a retrieved vector-store document into prompt context."""
+    metadata = getattr(doc, "metadata", {}) or {}
+    # PineconeVectorStore pops `text_key` ("jawaban") from metadata into `page_content`.
+    jawaban = (getattr(doc, "page_content", "") or metadata.get("jawaban", "")).strip()
     return (
         f"Informasi {index}:\n"
         f"Kategori: {metadata.get('kategori', '')}\n"
         f"Intent: {metadata.get('intent', '')}\n"
         f"Pertanyaan terkait: {metadata.get('pertanyaan', '')}\n"
-        f"Jawaban: {metadata.get('jawaban', '')}\n"
+        f"Jawaban: {jawaban}\n"
         f"Menu: {metadata.get('menu', '')}\n"
         f"Info harga: {metadata.get('info_harga', '')}\n"
         f"Status informasi: {metadata.get('status_info', '')}"
@@ -116,7 +119,7 @@ def get_relevant_context(
         return NOT_FOUND_CONTEXT
 
     return "\n\n".join(
-        _format_context_entry(index, doc.metadata)
+        _format_context_entry(index, doc)
         for index, (doc, _score) in enumerate(relevant_results, start=1)
     )
 
